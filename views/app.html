@@ -1,0 +1,735 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sistem Komunikasi Terdistribusi</title>
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<style>
+  :root {
+    --bg: #0f1216;
+    --panel: #171c23;
+    --panel-2: #1e242d;
+    --line: #2a323d;
+    --text: #e6edf3;
+    --muted: #8b98a9;
+    --accent: #2dd4a7;
+    --accent-dim: #1c8f72;
+    --mine: #1f6f5c;
+    --theirs: #232b35;
+    --danger: #ef5f5f;
+    --radius: 14px;
+    --shadow: 0 10px 30px rgba(0,0,0,.35);
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    background: radial-gradient(1200px 600px at 20% -10%, #1a2530 0%, var(--bg) 55%);
+    color: var(--text);
+    font-size: 15px;
+    line-height: 1.45;
+    -webkit-font-smoothing: antialiased;
+  }
+  button { font: inherit; cursor: pointer; }
+  input { font: inherit; }
+  .hidden { display: none !important; }
+
+  /* ---------- Auth ---------- */
+  #auth {
+    min-height: 100dvh;
+    display: grid;
+    place-items: center;
+    padding: 24px;
+  }
+  .auth-card {
+    width: 100%;
+    max-width: 420px;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 18px;
+    box-shadow: var(--shadow);
+    padding: 28px;
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 6px;
+  }
+  .brand-dot {
+    width: 34px; height: 34px;
+    border-radius: 10px;
+    background: linear-gradient(135deg, var(--accent), var(--accent-dim));
+    display: grid; place-items: center;
+    font-weight: 700; color: #062b22; font-size: 16px;
+    flex: 0 0 auto;
+  }
+  .brand h1 { font-size: 17px; margin: 0; letter-spacing: .2px; }
+  .auth-sub { color: var(--muted); font-size: 13px; margin: 0 0 22px; }
+
+  .tabs { display: flex; gap: 6px; background: var(--panel-2); padding: 4px; border-radius: 10px; margin-bottom: 20px; }
+  .tabs button {
+    flex: 1; border: 0; background: transparent; color: var(--muted);
+    padding: 9px; border-radius: 7px; font-weight: 600; font-size: 13px;
+    transition: background .15s, color .15s;
+  }
+  .tabs button[aria-selected="true"] { background: var(--panel); color: var(--text); box-shadow: 0 1px 0 rgba(255,255,255,.04) inset; }
+
+  .field { margin-bottom: 13px; }
+  .field label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 6px; }
+  .field input {
+    width: 100%; padding: 11px 13px;
+    background: var(--panel-2); border: 1px solid var(--line);
+    border-radius: 9px; color: var(--text); outline: none;
+    transition: border-color .15s, box-shadow .15s;
+  }
+  .field input:focus-visible { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(45,212,167,.15); }
+  .btn {
+    width: 100%; padding: 12px; border: 0; border-radius: 9px;
+    background: var(--accent); color: #04231b; font-weight: 700; letter-spacing: .2px;
+    transition: filter .15s, transform .05s;
+  }
+  .btn:hover { filter: brightness(1.06); }
+  .btn:active { transform: translateY(1px); }
+  .btn:disabled { opacity: .55; cursor: not-allowed; }
+  .btn-ghost {
+    background: transparent; color: var(--text);
+    border: 1px solid var(--line); font-weight: 600;
+  }
+  .msg { font-size: 13px; margin-top: 14px; min-height: 18px; }
+  .msg.err { color: var(--danger); }
+  .msg.ok { color: var(--accent); }
+
+  /* ---------- App shell ---------- */
+  #app { display: none; height: 100dvh; }
+  #app.on { display: grid; grid-template-columns: 320px 1fr; }
+
+  .sidebar {
+    display: flex; flex-direction: column;
+    background: var(--panel); border-right: 1px solid var(--line);
+    min-height: 0;
+  }
+  .me {
+    display: flex; align-items: center; gap: 10px;
+    padding: 16px; border-bottom: 1px solid var(--line);
+  }
+  .avatar {
+    width: 36px; height: 36px; border-radius: 50%;
+    background: var(--theirs); display: grid; place-items: center;
+    font-weight: 700; color: var(--accent); flex: 0 0 auto; font-size: 14px;
+    border: 1px solid var(--line);
+  }
+  .me-info { min-width: 0; flex: 1; }
+  .me-info strong { display: block; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .me-info span { font-size: 12px; color: var(--muted); }
+  .icon-btn {
+    border: 1px solid var(--line); background: var(--panel-2);
+    color: var(--muted); border-radius: 8px; padding: 7px 10px; font-size: 12px;
+  }
+  .icon-btn:hover { color: var(--text); }
+
+  .sidebar-actions { padding: 10px; display: flex; gap: 8px; }
+  .sidebar-actions .icon-btn { flex: 1; }
+
+  .conv-list { overflow-y: auto; flex: 1; min-height: 0; padding: 0 8px 8px; }
+  .conv {
+    display: flex; gap: 10px; align-items: center;
+    padding: 10px; border-radius: 10px; cursor: pointer;
+    transition: background .12s;
+  }
+  .conv:hover { background: var(--panel-2); }
+  .conv.active { background: var(--panel-2); box-shadow: inset 2px 0 0 var(--accent); }
+  .conv-main { min-width: 0; flex: 1; }
+  .conv-main strong { display: block; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .conv-main span { display: block; font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .empty { color: var(--muted); font-size: 13px; text-align: center; padding: 28px 16px; }
+
+  /* ---------- Chat ---------- */
+  .chat { display: flex; flex-direction: column; min-height: 0; background: var(--bg); }
+  .chat-head {
+    display: flex; align-items: center; gap: 10px;
+    padding: 14px 18px; border-bottom: 1px solid var(--line);
+    background: rgba(23,28,35,.7); backdrop-filter: blur(8px);
+  }
+  .chat-head strong { font-size: 15px; }
+  .chat-head .sub { font-size: 12px; color: var(--muted); }
+  .messages { flex: 1; overflow-y: auto; padding: 20px; display: flex; flex-direction: column; gap: 8px; min-height: 0; }
+  .bubble {
+    max-width: min(72%, 560px);
+    padding: 9px 13px; border-radius: 12px;
+    font-size: 14px; white-space: pre-wrap; word-wrap: break-word;
+    overflow-wrap: anywhere;
+  }
+  .bubble .time { display: block; font-size: 10px; color: var(--muted); margin-top: 4px; text-align: right; }
+  .bubble.mine { align-self: flex-end; background: var(--mine); border-bottom-right-radius: 4px; }
+  .bubble.theirs { align-self: flex-start; background: var(--theirs); border-bottom-left-radius: 4px; }
+  .composer { display: flex; gap: 8px; padding: 12px 16px; border-top: 1px solid var(--line); }
+  .composer input {
+    flex: 1; padding: 12px 14px; border-radius: 10px;
+    background: var(--panel-2); border: 1px solid var(--line); color: var(--text); outline: none;
+  }
+  .composer input:focus-visible { border-color: var(--accent); }
+  .composer button { width: auto; padding: 0 18px; }
+  .chat-placeholder { flex: 1; display: grid; place-items: center; color: var(--muted); font-size: 14px; text-align: center; padding: 24px; }
+
+  /* ---------- Modal ---------- */
+  .modal-backdrop {
+    position: fixed; inset: 0; background: rgba(0,0,0,.55);
+    display: grid; place-items: center; padding: 20px; z-index: 50;
+  }
+  .modal {
+    width: 100%; max-width: 440px; background: var(--panel);
+    border: 1px solid var(--line); border-radius: 16px; box-shadow: var(--shadow);
+    padding: 22px; max-height: 85dvh; overflow-y: auto;
+  }
+  .modal h2 { font-size: 16px; margin: 0 0 4px; }
+  .modal p.sub { color: var(--muted); font-size: 13px; margin: 0 0 18px; }
+  .peer-list { display: flex; flex-direction: column; gap: 6px; margin-bottom: 16px; }
+  .peer {
+    display: flex; gap: 10px; align-items: center; padding: 10px;
+    border: 1px solid var(--line); border-radius: 10px; background: var(--panel-2); cursor: pointer;
+    transition: border-color .12s;
+  }
+  .peer:hover { border-color: var(--accent); }
+  .backup-row {
+    display: flex; justify-content: space-between; gap: 10px; align-items: center;
+    padding: 9px 11px; border: 1px solid var(--line); border-radius: 9px;
+    font-size: 12px; margin-bottom: 6px; background: var(--panel-2);
+  }
+  .backup-row code { color: var(--accent); font-size: 11px; }
+  .modal-actions { display: flex; gap: 8px; margin-top: 6px; }
+
+  @media (max-width: 760px) {
+    #app.on { grid-template-columns: 1fr; }
+    .sidebar { border-right: 0; }
+    #app.mobile-chat .sidebar { display: none; }
+    #app:not(.mobile-chat) .chat { display: none; }
+    .back-btn { display: inline-flex !important; }
+    .bubble { max-width: 84%; }
+  }
+  .back-btn { display: none; }
+  @media (prefers-reduced-motion: reduce) {
+    * { transition: none !important; animation: none !important; }
+  }
+</style>
+</head>
+<body>
+
+<!-- ================= AUTH ================= -->
+<div id="auth">
+  <div class="auth-card">
+    <div class="brand">
+      <div class="brand-dot">ST</div>
+      <h1>Sistem Komunikasi Terdistribusi</h1>
+    </div>
+    <p class="auth-sub">Client–Server • Cloud Database • Backup Storage</p>
+
+    <div class="tabs" role="tablist">
+      <button role="tab" aria-selected="true" data-tab="login">Masuk</button>
+      <button role="tab" aria-selected="false" data-tab="register">Daftar</button>
+    </div>
+
+    <form id="form-login">
+      <div class="field">
+        <label for="login-id">Username / Email</label>
+        <input id="login-id" autocomplete="username" required>
+      </div>
+      <div class="field">
+        <label for="login-pass">Password</label>
+        <input id="login-pass" type="password" autocomplete="current-password" required>
+      </div>
+      <button class="btn" type="submit" id="login-submit">Masuk</button>
+    </form>
+
+    <form id="form-register" class="hidden">
+      <div class="field">
+        <label for="reg-nama">Nama</label>
+        <input id="reg-nama" autocomplete="name" required>
+      </div>
+      <div class="field">
+        <label for="reg-username">Username</label>
+        <input id="reg-username" autocomplete="username" required>
+      </div>
+      <div class="field">
+        <label for="reg-email">Email</label>
+        <input id="reg-email" type="email" autocomplete="email" required>
+      </div>
+      <div class="field">
+        <label for="reg-pass">Password (min. 8 karakter)</label>
+        <input id="reg-pass" type="password" autocomplete="new-password" required>
+      </div>
+      <button class="btn" type="submit" id="reg-submit">Daftar</button>
+    </form>
+
+    <div class="msg" id="auth-msg" role="status" aria-live="polite"></div>
+  </div>
+</div>
+
+<!-- ================= APP ================= -->
+<div id="app">
+  <aside class="sidebar">
+    <div class="me">
+      <div class="avatar" id="me-avatar">?</div>
+      <div class="me-info">
+        <strong id="me-nama">—</strong>
+        <span id="me-role">—</span>
+      </div>
+      <button class="icon-btn" id="btn-logout" title="Logout">Keluar</button>
+    </div>
+    <div class="sidebar-actions">
+      <button class="icon-btn" id="btn-new-chat">+ Percakapan</button>
+      <button class="icon-btn hidden" id="btn-backup">Backup</button>
+    </div>
+    <div class="conv-list" id="conv-list"></div>
+  </aside>
+
+  <section class="chat" id="chat-pane">
+    <div class="chat-placeholder" id="chat-placeholder">
+      Pilih atau buat percakapan untuk mulai mengirim pesan.
+    </div>
+
+    <div class="hidden" id="chat-room" style="display:none">
+      <div class="chat-head">
+        <button class="icon-btn back-btn" id="btn-back">←</button>
+        <div class="avatar" id="peer-avatar">?</div>
+        <div>
+          <strong id="peer-nama">—</strong>
+          <div class="sub" id="peer-username">—</div>
+        </div>
+      </div>
+      <div class="messages" id="messages"></div>
+      <form class="composer" id="form-send">
+        <input id="msg-input" placeholder="Tulis pesan…" autocomplete="off" required>
+        <button class="btn" type="submit">Kirim</button>
+      </form>
+    </div>
+  </section>
+</div>
+
+<!-- ================= MODALS ================= -->
+<div class="modal-backdrop hidden" id="modal-peers">
+  <div class="modal">
+    <h2>Percakapan Baru</h2>
+    <p class="sub">Pilih user untuk memulai percakapan pribadi.</p>
+    <div class="peer-list" id="peer-list"></div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" data-close="modal-peers">Tutup</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-backdrop hidden" id="modal-backup">
+  <div class="modal">
+    <h2>Backup Storage</h2>
+    <p class="sub">Simpan salinan data cloud ke perangkat ini, atau pulihkan dari file backup.</p>
+    <div class="modal-actions" style="margin-bottom:14px">
+      <button class="btn" id="btn-do-backup">Buat Backup</button>
+      <button class="btn btn-ghost" id="btn-refresh-backup">Muat Ulang</button>
+    </div>
+    <div id="backup-list"></div>
+    <div class="msg" id="backup-msg" role="status" aria-live="polite"></div>
+    <div class="modal-actions" style="margin-top:14px">
+      <button class="btn btn-ghost" data-close="modal-backup">Tutup</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const API = '';
+const state = {
+  token: localStorage.getItem('st_token') || '',
+  user: null,
+  conversations: [],
+  activeConv: null,
+  pollTimer: null,
+  lastAt: null,
+};
+
+function $(sel, root = document) { return root.querySelector(sel); }
+function el(tag, cls, text) {
+  const n = document.createElement(tag);
+  if (cls) n.className = cls;
+  if (text != null) n.textContent = text;
+  return n;
+}
+function initials(name) {
+  return (name || '?').trim().split(/\s+/).map(w => w[0]).slice(0, 2).join('').toUpperCase();
+}
+function fmtTime(iso) {
+  if (!iso) return '';
+  const d = new Date(iso);
+  if (isNaN(d)) return '';
+  return d.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
+}
+
+async function api(path, options = {}) {
+  const headers = Object.assign({ 'Accept': 'application/json' }, options.headers || {});
+  if (options.body && typeof options.body !== 'string') {
+    headers['Content-Type'] = 'application/json';
+    options.body = JSON.stringify(options.body);
+  }
+  if (state.token) headers['Authorization'] = 'Bearer ' + state.token;
+  const res = await fetch(API + path, Object.assign({}, options, { headers }));
+  let data = null;
+  try { data = await res.json(); } catch (_) { data = null; }
+  if (!res.ok) {
+    const err = new Error((data && data.error) || ('HTTP ' + res.status));
+    err.status = res.status;
+    throw err;
+  }
+  return data;
+}
+
+function setAuthMsg(text, kind) {
+  const box = $('#auth-msg');
+  box.textContent = text || '';
+  box.className = 'msg' + (kind ? ' ' + kind : '');
+}
+
+// ---------- Auth flow ----------
+$('.tabs').addEventListener('click', (e) => {
+  const btn = e.target.closest('[data-tab]');
+  if (!btn) return;
+  document.querySelectorAll('.tabs button').forEach(b => b.setAttribute('aria-selected', b === btn ? 'true' : 'false'));
+  $('#form-login').classList.toggle('hidden', btn.dataset.tab !== 'login');
+  $('#form-register').classList.toggle('hidden', btn.dataset.tab !== 'register');
+  setAuthMsg('');
+});
+
+$('#form-login').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const btn = $('#login-submit');
+  btn.disabled = true;
+  setAuthMsg('Memproses…');
+  try {
+    const res = await api('/api/login', {
+      method: 'POST',
+      body: { identifier: $('#login-id').value.trim(), password: $('#login-pass').value },
+    });
+    onAuthenticated(res);
+  } catch (err) {
+    setAuthMsg(err.message, 'err');
+  } finally {
+    btn.disabled = false;
+  }
+});
+
+$('#form-register').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const btn = $('#reg-submit');
+  btn.disabled = true;
+  setAuthMsg('Memproses…');
+  try {
+    const res = await api('/api/register', {
+      method: 'POST',
+      body: {
+        nama: $('#reg-nama').value.trim(),
+        username: $('#reg-username').value.trim(),
+        email: $('#reg-email').value.trim(),
+        password: $('#reg-pass').value,
+      },
+    });
+    onAuthenticated(res);
+  } catch (err) {
+    setAuthMsg(err.message, 'err');
+  } finally {
+    btn.disabled = false;
+  }
+});
+
+function onAuthenticated(res) {
+  state.token = res.token;
+  state.user = res.user;
+  localStorage.setItem('st_token', state.token);
+  enterApp();
+}
+
+$('#btn-logout').addEventListener('click', async () => {
+  try { await api('/api/logout', { method: 'POST' }); } catch (_) {}
+  localStorage.removeItem('st_token');
+  state.token = ''; state.user = null;
+  stopPolling();
+  $('#app').classList.remove('on');
+  $('#auth').classList.remove('hidden');
+});
+
+// ---------- App ----------
+function enterApp() {
+  $('#auth').classList.add('hidden');
+  $('#app').classList.add('on');
+  $('#me-nama').textContent = state.user.nama;
+  $('#me-avatar').textContent = initials(state.user.nama);
+  $('#me-role').textContent = state.user.username + ' • ' + state.user.role;
+  $('#btn-backup').classList.toggle('hidden', state.user.role !== 'backup_admin');
+  loadConversations();
+}
+
+async function loadConversations() {
+  try {
+    const res = await api('/api/conversations');
+    state.conversations = res.conversations || [];
+    renderConversations();
+  } catch (err) {
+    if (err.status === 401) return forceLogout();
+  }
+}
+
+function renderConversations() {
+  const box = $('#conv-list');
+  box.innerHTML = '';
+  if (!state.conversations.length) {
+    box.appendChild(el('div', 'empty', 'Belum ada percakapan.\nKlik "+ Percakapan" untuk memulai.'));
+    return;
+  }
+  for (const c of state.conversations) {
+    const row = el('div', 'conv');
+    if (state.activeConv && state.activeConv.id === c.id) row.classList.add('active');
+    const av = el('div', 'avatar', initials(c.peer_nama));
+    const main = el('div', 'conv-main');
+    main.appendChild(el('strong', null, c.peer_nama));
+    main.appendChild(el('span', null, c.last_message || 'Belum ada pesan'));
+    row.appendChild(av); row.appendChild(main);
+    row.addEventListener('click', () => openConversation(c));
+    box.appendChild(row);
+  }
+}
+
+async function openConversation(conv) {
+  state.activeConv = conv;
+  state.lastAt = null;
+  $('#chat-placeholder').style.display = 'none';
+  const room = $('#chat-room');
+  room.style.display = 'flex';
+  room.classList.remove('hidden');
+  room.style.flexDirection = 'column';
+  room.style.minHeight = '0';
+  room.style.flex = '1';
+  $('#peer-nama').textContent = conv.peer_nama;
+  $('#peer-username').textContent = '@' + conv.peer_username;
+  $('#peer-avatar').textContent = initials(conv.peer_nama);
+  $('#app').classList.add('mobile-chat');
+  $('#messages').innerHTML = '';
+  renderConversations();
+  await loadMessages();
+  startPolling();
+}
+
+async function loadMessages() {
+  if (!state.activeConv) return;
+  try {
+    const res = await api('/api/conversations/' + state.activeConv.id + '/messages');
+    renderMessages(res.messages || []);
+    if (res.messages && res.messages.length) {
+      state.lastAt = res.messages[res.messages.length - 1].created_at;
+    }
+  } catch (err) {
+    if (err.status === 401) return forceLogout();
+  }
+}
+
+function renderMessages(messages) {
+  const box = $('#messages');
+  box.innerHTML = '';
+  for (const m of messages) {
+    const mine = m.sender_id === state.user.id;
+    const b = el('div', 'bubble ' + (mine ? 'mine' : 'theirs'), m.body);
+    const t = el('span', 'time', fmtTime(m.created_at));
+    b.appendChild(t);
+    box.appendChild(b);
+  }
+  box.scrollTop = box.scrollHeight;
+}
+
+function startPolling() {
+  stopPolling();
+  state.pollTimer = setInterval(async () => {
+    if (!state.activeConv) return;
+    try {
+      const q = state.lastAt ? '?after=' + encodeURIComponent(state.lastAt) : '';
+      const res = await api('/api/conversations/' + state.activeConv.id + '/sync' + q);
+      const newMsgs = res.messages || [];
+      if (newMsgs.length) {
+        const box = $('#messages');
+        for (const m of newMsgs) {
+          const mine = m.sender_id === state.user.id;
+          const b = el('div', 'bubble ' + (mine ? 'mine' : 'theirs'), m.body);
+          b.appendChild(el('span', 'time', fmtTime(m.created_at)));
+          box.appendChild(b);
+        }
+        state.lastAt = newMsgs[newMsgs.length - 1].created_at;
+        box.scrollTop = box.scrollHeight;
+      }
+    } catch (_) {}
+  }, 2500);
+}
+function stopPolling() {
+  if (state.pollTimer) { clearInterval(state.pollTimer); state.pollTimer = null; }
+}
+
+$('#form-send').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const input = $('#msg-input');
+  const text = input.value.trim();
+  if (!text || !state.activeConv) return;
+  input.value = '';
+  try {
+    const res = await api('/api/conversations/' + state.activeConv.id + '/messages', {
+      method: 'POST',
+      body: { body: text },
+    });
+    const m = res.message;
+    const mine = m.sender_id === state.user.id;
+    const b = el('div', 'bubble ' + (mine ? 'mine' : 'theirs'), m.body);
+    b.appendChild(el('span', 'time', fmtTime(m.created_at)));
+    $('#messages').appendChild(b);
+    $('#messages').scrollTop = $('#messages').scrollHeight;
+    state.lastAt = m.created_at;
+    loadConversations();
+  } catch (err) {
+    if (err.status === 401) return forceLogout();
+    input.value = text;
+  }
+});
+
+$('#btn-back').addEventListener('click', () => {
+  $('#app').classList.remove('mobile-chat');
+  stopPolling();
+});
+
+function forceLogout() {
+  localStorage.removeItem('st_token');
+  state.token = ''; state.user = null;
+  stopPolling();
+  $('#app').classList.remove('on');
+  $('#auth').classList.remove('hidden');
+  setAuthMsg('Sesi berakhir. Silakan masuk kembali.', 'err');
+}
+
+// ---------- Peers modal ----------
+$('#btn-new-chat').addEventListener('click', async () => {
+  const list = $('#peer-list');
+  list.innerHTML = '<div class="empty">Memuat…</div>';
+  $('#modal-peers').classList.remove('hidden');
+  try {
+    const res = await api('/api/users');
+    list.innerHTML = '';
+    if (!res.users.length) { list.appendChild(el('div', 'empty', 'Belum ada user lain.')); return; }
+    for (const u of res.users) {
+      const p = el('div', 'peer');
+      p.appendChild(el('div', 'avatar', initials(u.nama)));
+      const m = el('div', 'conv-main');
+      m.appendChild(el('strong', null, u.nama));
+      m.appendChild(el('span', null, '@' + u.username));
+      p.appendChild(m);
+      p.addEventListener('click', () => startConversation(u));
+      list.appendChild(p);
+    }
+  } catch (err) {
+    list.innerHTML = '';
+    list.appendChild(el('div', 'empty', err.message));
+  }
+});
+
+async function startConversation(peer) {
+  try {
+    const res = await api('/api/conversations', { method: 'POST', body: { peer_id: peer.id } });
+    $('#modal-peers').classList.add('hidden');
+    await loadConversations();
+    const conv = {
+      id: res.conversation.id,
+      peer_id: peer.id,
+      peer_username: peer.username,
+      peer_nama: peer.nama,
+    };
+    openConversation(conv);
+  } catch (err) {
+    alert(err.message);
+  }
+}
+
+// ---------- Backup modal ----------
+$('#btn-backup').addEventListener('click', () => {
+  $('#modal-backup').classList.remove('hidden');
+  $('#backup-msg').textContent = '';
+  loadBackups();
+});
+
+async function loadBackups() {
+  const box = $('#backup-list');
+  box.innerHTML = '<div class="empty">Memuat…</div>';
+  try {
+    const res = await api('/api/backups');
+    box.innerHTML = '';
+    if (!res.backups.length) { box.appendChild(el('div', 'empty', 'Belum ada file backup di perangkat ini.')); return; }
+    for (const b of res.backups) {
+      const row = el('div', 'backup-row');
+      const info = el('div');
+      info.appendChild(el('code', null, b.name));
+      info.appendChild(el('div', null, (b.size / 1024).toFixed(1) + ' KB • ' + new Date(b.modified).toLocaleString('id-ID')));
+      row.appendChild(info);
+      const btn = el('button', 'icon-btn', 'Restore');
+      btn.addEventListener('click', () => doRestore(b.name));
+      row.appendChild(btn);
+      box.appendChild(row);
+    }
+  } catch (err) {
+    box.innerHTML = '';
+    box.appendChild(el('div', 'empty', err.message));
+  }
+}
+
+$('#btn-refresh-backup').addEventListener('click', loadBackups);
+
+$('#btn-do-backup').addEventListener('click', async () => {
+  const msg = $('#backup-msg');
+  msg.className = 'msg';
+  msg.textContent = 'Membuat backup…';
+  try {
+    const res = await api('/api/backup', { method: 'POST' });
+    msg.className = 'msg ok';
+    msg.textContent = 'Backup dibuat: ' + res.filename + ' (' + (res.size_bytes / 1024).toFixed(1) + ' KB)';
+    loadBackups();
+  } catch (err) {
+    msg.className = 'msg err';
+    msg.textContent = err.message;
+  }
+});
+
+async function doRestore(filename) {
+  if (!confirm('Restore dari ' + filename + '? Data saat ini akan diganti.')) return;
+  const msg = $('#backup-msg');
+  msg.className = 'msg';
+  msg.textContent = 'Restore…';
+  try {
+    const res = await api('/api/restore', { method: 'POST', body: { filename } });
+    if (res.token) { state.token = res.token; localStorage.setItem('st_token', res.token); }
+    msg.className = 'msg ok';
+    msg.textContent = res.message;
+    loadConversations();
+  } catch (err) {
+    msg.className = 'msg err';
+    msg.textContent = err.message;
+  }
+}
+
+document.querySelectorAll('[data-close]').forEach(btn => {
+  btn.addEventListener('click', () => $('#' + btn.dataset.close).classList.add('hidden'));
+});
+
+// ---------- Boot ----------
+(async function boot() {
+  if (!state.token) return;
+  try {
+    const res = await api('/api/me');
+    state.user = res.user;
+    enterApp();
+  } catch (_) {
+    localStorage.removeItem('st_token');
+    state.token = '';
+  }
+})();
+</script>
+</body>
+</html>

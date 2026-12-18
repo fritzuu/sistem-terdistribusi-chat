@@ -1,0 +1,13 @@
+{
+  "projectName": "sistem-terdistribusi-chat",
+  "stack": "PHP 8.x vanilla + PDO pgsql + Supabase (Postgres) + SQLite backup",
+  "hasUI": true,
+  "hasPRD": true,
+  "hasDesignMd": false,
+  "githubRepo": "",
+  "gitPushMode": "ask_before_push",
+  "verifyCmd": "php -l",
+  "uiUrl": "http://localhost:8000",
+  "uiServeCmd": "php -S localhost:8000 -t public",
+  "obsidianLinked": false
+}

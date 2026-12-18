@@ -1,0 +1,5 @@
+.env
+storage/backups/*.json
+visual-qa/
+.playwright-mcp/
+.DS_Store
