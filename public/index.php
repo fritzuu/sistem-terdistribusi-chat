@@ -30,6 +30,37 @@ $router->register('GET', '/health', function (): void {
     ]);
 });
 
+// ---- Time synchronization (Cristian / NTP) ----
+$router->register('GET', '/api/time', function (): void {
+    $db = Database::connection();
+    $serverMs = (int) round(((float) $db->query('SELECT extract(epoch FROM now()) AS e')->fetch()['e']) * 1000);
+    Response::json([
+        'server_time_ms' => $serverMs,
+        'server_time'    => ClockSync::toUtc($serverMs),
+        'client_time_ms' => ClockSync::nowMs(),
+    ]);
+});
+
+$router->register('POST', '/api/ntp', function (): void {
+    $t1 = ClockSync::nowMs();
+    $db = Database::connection();
+    $serverMs = (int) round(((float) $db->query('SELECT extract(epoch FROM now()) AS e')->fetch()['e']) * 1000);
+    $t2 = ClockSync::nowMs();
+
+    $body = Response::body();
+    $t0 = isset($body['t0']) ? (int) $body['t0'] : $t1;
+    $t3 = ClockSync::nowMs();
+
+    Response::json([
+        't0'     => $t0,
+        't1'     => $t1,
+        't2'     => $t2,
+        't3'     => $t3,
+        'server' => ClockSync::ntp($t0, $t1, $t2, $t3),
+        'server_time' => ClockSync::toUtc($serverMs),
+    ]);
+});
+
 // ---- UI ----
 $router->register('GET', '/', function (): void {
     header('Content-Type: text/html; charset=utf-8');

@@ -100,8 +100,21 @@ perangkatnya sendiri, semua menunjuk ke `.env` yang sama (DB cloud yang sama).
 | GET | `/api/backups` | Daftar file backup (admin) |
 | POST | `/api/backup` | Buat backup (admin) |
 | POST | `/api/restore` | Restore dari backup (admin) |
+| GET | `/api/time` | Waktu acuan cloud DB (ms + ISO UTC) |
+| POST | `/api/ntp` | Sinkronisasi NTP 4-timestamp (offset + delay) |
 
 Autentikasi: header `Authorization: Bearer <token>`.
+
+## Sinkronisasi Waktu (Cristian / NTP)
+Cloud Database (`now()`) menjadi acuan waktu tunggal. Klien mengoreksi jam lokalnya:
+
+```bash
+php bin/sync-clock.php                        # langsung ke cloud DB
+php bin/sync-clock.php --via-url http://127.0.0.1:8000  # lewat HTTP /api/time
+```
+Output: RTT tiap sampel, offset terpilih (median-RTT), dan **UTC terkoreksi**.
+Implementasi: `src/ClockSync.php` (Cristian + NTP) dan `bin/sync-clock.php`.
+
 
 ## Privasi Data
 - Setiap endpoint memverifikasi bahwa user hanya mengakses datanya sendiri.
@@ -118,6 +131,7 @@ Autentikasi: header `Authorization: Bearer <token>`.
 ## Struktur Proyek
 ```
 ├── public/index.php         # Entry point + routing
+├── bin/sync-clock.php       # Demo sinkronisasi waktu (Cristian)
 ├── views/app.html           # UI klien (SPA vanilla)
 ├── src/
 │   ├── Env.php              # Loader .env
@@ -125,6 +139,7 @@ Autentikasi: header `Authorization: Bearer <token>`.
 │   ├── Router.php           # Router minimal
 │   ├── Response.php         # Helper JSON
 │   ├── Auth.php             # Register/login/token
+│   ├── ClockSync.php        # Sinkronisasi waktu (Cristian + NTP)
 │   ├── TimeIso.php          # Normalisasi timestamp ISO 8601
 │   ├── Validator.php        # Validasi input
 │   └── Controllers/         # Auth, Message, Backup

@@ -6,6 +6,7 @@ $root = dirname(__DIR__);
 
 require_once $root . '/src/Env.php';
 require_once $root . '/src/TimeIso.php';
+require_once $root . '/src/ClockSync.php';
 require_once $root . '/src/Database.php';
 require_once $root . '/src/Response.php';
 require_once $root . '/src/Router.php';
