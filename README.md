@@ -105,14 +105,22 @@ perangkatnya sendiri, semua menunjuk ke `.env` yang sama (DB cloud yang sama).
 
 Autentikasi: header `Authorization: Bearer <token>`.
 
-## Sinkronisasi Waktu (Cristian / NTP)
-Cloud Database (`now()`) menjadi acuan waktu tunggal. Klien mengoreksi jam lokalnya:
+## Sinkronisasi Waktu
+Cloud Database (`now()` `) menjadi acuan waktu tunggal untuk timestamp pesan.
 
+**Berkeley Clock Synchronization** (algoritma kelompok, Tugas 2) — master/slave via TCP:
+```bash
+php bin/berkeley-master.php 5000                     # koordinator (maks 4 slave)
+php bin/berkeley-slave.php <IP_MASTER> 5000 1500      # slave (arg ke-3 = skew simulasi ms)
+```
+Master meminta waktu logis slave, menghitung offset `t_slave - (t1+t3)/2`,
+rata-rata offset (master=0), lalu mengirim koreksi. Implementasi: `src/BerkeleySync.php`.
+
+Pelengkap, sinkronisasi ke acuan cloud (Cristian/NTP):
 ```bash
 php bin/sync-clock.php                        # langsung ke cloud DB
 php bin/sync-clock.php --via-url http://127.0.0.1:8000  # lewat HTTP /api/time
 ```
-Output: RTT tiap sampel, offset terpilih (median-RTT), dan **UTC terkoreksi**.
 Implementasi: `src/ClockSync.php` (Cristian + NTP) dan `bin/sync-clock.php`.
 
 
@@ -131,7 +139,9 @@ Implementasi: `src/ClockSync.php` (Cristian + NTP) dan `bin/sync-clock.php`.
 ## Struktur Proyek
 ```
 ├── public/index.php         # Entry point + routing
-├── bin/sync-clock.php       # Demo sinkronisasi waktu (Cristian)
+├── bin/sync-clock.php       # Sinkronisasi ke acuan cloud (Cristian/NTP)
+├── bin/berkeley-master.php  # Master Berkeley (koordinator)
+├── bin/berkeley-slave.php   # Slave Berkeley
 ├── views/app.html           # UI klien (SPA vanilla)
 ├── src/
 │   ├── Env.php              # Loader .env
@@ -139,7 +149,8 @@ Implementasi: `src/ClockSync.php` (Cristian + NTP) dan `bin/sync-clock.php`.
 │   ├── Router.php           # Router minimal
 │   ├── Response.php         # Helper JSON
 │   ├── Auth.php             # Register/login/token
-│   ├── ClockSync.php        # Sinkronisasi waktu (Cristian + NTP)
+│   ├── BerkeleySync.php     # Algoritma Berkeley (rumus inti)
+│   ├── ClockSync.php        # Sinkronisasi jam (Cristian + NTP)
 │   ├── TimeIso.php          # Normalisasi timestamp ISO 8601
 │   ├── Validator.php        # Validasi input
 │   └── Controllers/         # Auth, Message, Backup
